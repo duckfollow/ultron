@@ -40,6 +40,7 @@ export function SshConnectionDetails({
   async function secret(copyOnly: boolean) {
     if (busy) return;
     if (!copyOnly && visible) {
+      setPassword(null);
       setVisible(false);
       return;
     }
@@ -48,10 +49,15 @@ export function SshConnectionDetails({
     try {
       const value =
         password ??
-        (await invoke<string>("reveal_ssh_password", { id: profile.id }));
-      setPassword(value);
+        (await invoke<string | null>("reveal_ssh_password", {
+          id: profile.id,
+        }));
+      if (value === null) return;
       if (copyOnly) await copy(value, "Password");
-      else setVisible(true);
+      else {
+        setPassword(value);
+        setVisible(true);
+      }
     } catch (error) {
       setError(String(error));
     } finally {

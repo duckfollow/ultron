@@ -169,19 +169,11 @@ export function ConnectionTransfer({
     setBusy(true);
     setError("");
     try {
-      const name =
-        group === null
-          ? "ultron-connections.json"
-          : `ultron-${group.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 50) || "folder"}.json`;
-      const path = await services.chooseDestination(
-        includePasswords ? "ultron-connections.encrypted.json" : name,
-      );
-      if (!path) return;
       const count = await services.export(
-        path,
         group,
         includePasswords ? exportPassword : null,
       );
+      if (count === null) return;
       setExportPassword("");
       setConfirmation("");
       setPasswordVisible(false);

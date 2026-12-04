@@ -693,9 +693,9 @@ Source: https://crates.io/crates/cmake/0.1.58
 LICENSE-APACHE: a60eea8175145316
 LICENSE-MIT: 378f5840b258e277
 
-Cargo: cookie 0.18.2
+Cargo: cookie 0.18.3
 License: MIT OR Apache-2.0
-Source: https://crates.io/crates/cookie/0.18.2
+Source: https://crates.io/crates/cookie/0.18.3
 LICENSE-APACHE: 2773e20df8f4c52a
 LICENSE-MIT: f28420c1906af38b
 
@@ -968,9 +968,9 @@ Source: https://crates.io/crates/foreign-types-shared/0.3.1
 LICENSE-APACHE: c6596eb7be8581c1
 LICENSE-MIT: 333ea3aaa3cadb81
 
-Cargo: form_urlencoded 1.2.2
+Cargo: form_urlencoded 1.2.3
 License: MIT OR Apache-2.0
-Source: https://crates.io/crates/form_urlencoded/1.2.2
+Source: https://crates.io/crates/form_urlencoded/1.2.3
 LICENSE-APACHE: a60eea8175145316
 LICENSE-MIT: 20c7855c364d57ea
 
@@ -1400,6 +1400,11 @@ https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83c
 Cargo: objc2-io-surface 0.3.2
 License: Zlib OR Apache-2.0 OR MIT
 Source: https://crates.io/crates/objc2-io-surface/0.3.2
+https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md: 7f976f7e9cb2d87d
+
+Cargo: objc2-local-authentication 0.3.2
+License: Zlib OR Apache-2.0 OR MIT
+Source: https://crates.io/crates/objc2-local-authentication/0.3.2
 https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md: 7f976f7e9cb2d87d
 
 Cargo: objc2-quartz-core 0.3.2
@@ -2180,9 +2185,9 @@ License: ISC
 Source: https://crates.io/crates/untrusted/0.9.0
 LICENSE.txt: 7abd9b6960dcf7d4
 
-Cargo: url 2.5.8
+Cargo: url 2.5.9
 License: MIT OR Apache-2.0
-Source: https://crates.io/crates/url/2.5.8
+Source: https://crates.io/crates/url/2.5.9
 LICENSE-APACHE: a60eea8175145316
 LICENSE-MIT: b38f11f6096706e6
 

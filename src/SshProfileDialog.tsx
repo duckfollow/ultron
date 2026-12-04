@@ -49,6 +49,7 @@ export function SshProfileDialog({
       initial.rememberPassword ?? false,
     );
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [revealedPassword, setRevealedPassword] = useState("");
   const [copied, setCopied] = useState<"password" | "key" | null>(null);
   useEffect(() => {
     if (!copied) return;
@@ -67,16 +68,21 @@ export function SshProfileDialog({
   async function passwordAction(copy: boolean) {
     if (busy) return;
     if (!copy && passwordVisible) {
+      setRevealedPassword("");
       setPasswordVisible(false);
       return;
     }
     setError("");
-    let value = password;
+    let value = password || revealedPassword;
     if (!value && storedAvailable) {
       setBusy(true);
       try {
-        value = await invoke<string>("reveal_ssh_password", { id: initial.id });
-        setPassword(value);
+        const stored = await invoke<string | null>("reveal_ssh_password", {
+          id: initial.id,
+        });
+        if (stored === null) return;
+        value = stored;
+        if (!copy) setRevealedPassword(stored);
       } catch (error) {
         setError(String(error));
         return;
@@ -99,6 +105,7 @@ export function SshProfileDialog({
       (change.username !== undefined && change.username !== draft.username);
     if (endpointChanged || change.authMethod === "key") {
       setPassword("");
+      setRevealedPassword("");
       setPasswordVisible(false);
       setCopied(null);
       setStoredAvailable(false);
@@ -120,6 +127,7 @@ export function SshProfileDialog({
         id: initial.id,
       });
       setPassword("");
+      setRevealedPassword("");
       setPasswordVisible(false);
       setCopied(null);
       setStoredAvailable(false);
@@ -420,7 +428,9 @@ export function SshProfileDialog({
                         autoCorrect="off"
                         spellCheck={false}
                         aria-label="SSH password to remember"
-                        value={password}
+                        value={
+                          password || (passwordVisible ? revealedPassword : "")
+                        }
                         required={!storedAvailable}
                         maxLength={8192}
                         placeholder={
@@ -429,6 +439,7 @@ export function SshProfileDialog({
                             : "Enter this server’s SSH password"
                         }
                         onChange={(event) => {
+                          setRevealedPassword("");
                           setPassword(event.target.value);
                           setCopied(null);
                         }}

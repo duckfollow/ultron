@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
 import type { SshProfile } from "./ssh-model";
 export type PortableConnection = Omit<SshProfile, "id" | "rememberPassword">;
 export type ConnectionFile = {
@@ -40,12 +40,6 @@ export const connectionTransferServices = {
       directory: false,
       filters: [{ name: "Ultron connections", extensions: ["json"] }],
     }),
-  chooseDestination: (defaultPath: string) =>
-    save({
-      title: "Export Ultron connections",
-      defaultPath,
-      filters: [{ name: "Ultron connections", extensions: ["json"] }],
-    }),
   preview: (filePath: string, backupPassword: string | null = null) =>
     invoke<ImportInspection>("preview_ssh_import", {
       filePath,
@@ -62,13 +56,8 @@ export const connectionTransferServices = {
       policy,
       source,
     }),
-  export: (
-    filePath: string,
-    group: string | null,
-    backupPassword: string | null = null,
-  ) =>
-    invoke<number>("export_ssh_connections", {
-      filePath,
+  export: (group: string | null, backupPassword: string | null = null) =>
+    invoke<number | null>("export_ssh_connections", {
       group,
       backupPassword,
     }),

@@ -7,6 +7,7 @@ use std::{
     path::Path,
 };
 use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 const LIMIT: usize = 1024 * 1024;
 
@@ -486,20 +487,67 @@ fn write_export(path: &Path, bytes: &[u8]) -> Result<(), String> {
     }
     result.map_err(str::to_string)
 }
+fn export_file_name(group: Option<&str>, encrypted: bool) -> String {
+    if encrypted {
+        return "ultron-connections.encrypted.json".into();
+    }
+    let Some(group) = group else {
+        return "ultron-connections.json".into();
+    };
+    let slug: String = group
+        .chars()
+        .take(50)
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let slug = slug.trim_matches('-');
+    let name = if slug.is_empty() { "folder" } else { slug };
+    format!("ultron-{name}.json")
+}
+
 #[tauri::command]
 pub async fn export_ssh_connections(
     app: AppHandle,
     store: State<'_, ProfileStore>,
-    file_path: String,
     group: Option<String>,
     backup_password: Option<String>,
-) -> Result<usize, String> {
+) -> Result<Option<usize>, String> {
     let backup_password = backup_password.map(Zeroizing::new);
     let lock = store.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        if let Some(password) = &backup_password {
+            secure_backup::validate_export_password(password)?;
+        }
+        let Some(destination) = app
+            .dialog()
+            .file()
+            .set_title("Export Ultron connections")
+            .set_file_name(export_file_name(
+                group.as_deref(),
+                backup_password.is_some(),
+            ))
+            .add_filter("Ultron connections", &["json"])
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let destination = destination
+            .into_path()
+            .map_err(|_| "Choose a local destination file.")?;
+        if backup_password.is_some()
+            && !crate::credentials::authorize(
+                "include saved SSH passwords in the encrypted Ultron backup",
+            )?
+        {
+            return Ok(None);
+        }
         let _guard = lock.lock().map_err(|_| "Connection storage is busy.")?;
         let store_path = ssh::path(&app)?;
-        let destination = Path::new(&file_path);
         if destination == store_path
             || (destination.canonicalize().ok().is_some()
                 && destination.canonicalize().ok() == store_path.canonicalize().ok())
@@ -508,7 +556,6 @@ pub async fn export_ssh_connections(
         }
         let profiles = ssh::read(&store_path)?;
         let bytes = if let Some(password) = backup_password {
-            secure_backup::validate_export_password(&password)?;
             let contents = collect_encrypted(&profiles, group.as_deref(), &mut MacCredentials)?;
             secure_backup::encrypt(&contents, &password)?
         } else {
@@ -518,8 +565,8 @@ pub async fn export_ssh_connections(
             .iter()
             .filter(|p| group.as_ref().is_none_or(|g| &p.group == g))
             .count();
-        write_export(destination, &bytes)?;
-        Ok(count)
+        write_export(&destination, &bytes)?;
+        Ok(Some(count))
     })
     .await
     .map_err(|_| "Could not finish export.".to_string())?
@@ -528,6 +575,19 @@ pub async fn export_ssh_connections(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn export_suggestions_are_local_filenames() {
+        assert_eq!(export_file_name(None, false), "ultron-connections.json");
+        assert_eq!(
+            export_file_name(Some("Team / Ops"), true),
+            "ultron-connections.encrypted.json"
+        );
+        let suggested = export_file_name(Some("Ops / EU"), false);
+        assert!(suggested.starts_with("ultron-Ops"));
+        assert!(!suggested.contains('/'));
+        assert!(!suggested.contains('\\'));
+    }
+
     fn profile(host: &str) -> Profile {
         Profile {
             id: uuid::Uuid::new_v4().to_string(),

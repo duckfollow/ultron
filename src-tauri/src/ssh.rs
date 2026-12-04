@@ -480,14 +480,31 @@ pub async fn reveal_ssh_password(
     app: AppHandle,
     store: State<'_, ProfileStore>,
     id: String,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     let profile = get(&app, &store, &id)?;
     if !profile.remember_password {
         return Err("No saved password for this connection".into());
     }
-    tauri::async_runtime::spawn_blocking(move || crate::credentials::reveal(&profile))
-        .await
-        .map_err(|_| "Keychain operation could not finish".to_string())?
+    let store = ProfileStore(store.0.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        if !crate::credentials::authorize(&format!(
+            "show the saved SSH password for {}@{}:{}",
+            profile.username, profile.host, profile.port
+        ))? {
+            return Ok(None);
+        }
+        let current = get(&app, &store, &id)?;
+        if !current.remember_password
+            || crate::credentials::account(&current) != crate::credentials::account(&profile)
+        {
+            return Err(
+                "The connection changed. Open it again before revealing its password.".into(),
+            );
+        }
+        crate::credentials::reveal(&current).map(Some)
+    })
+    .await
+    .map_err(|_| "Keychain operation could not finish".to_string())?
 }
 pub fn get(app: &AppHandle, store: &ProfileStore, id: &str) -> Result<Profile, String> {
     let _guard = store.0.lock().unwrap();
@@ -736,7 +753,7 @@ mod tests {
                 .unwrap();
             let mut command = portable_pty::CommandBuilder::new("/usr/bin/ssh");
             command.args(fixture_args(profile, hosts));
-            let _askpass = if profile.remember_password {
+            let mut askpass = if profile.remember_password {
                 let config = crate::credentials::Askpass::prepare(
                     profile,
                     Path::new(&std::env::var("ULTRON_TEST_ASKPASS_BIN").unwrap()),
@@ -750,6 +767,9 @@ mod tests {
             };
             command.env("TERM", "xterm-256color");
             let mut child = pair.slave.spawn_command(command).unwrap();
+            if let Some(askpass) = askpass.as_mut() {
+                askpass.start(child.process_id().unwrap()).unwrap();
+            }
             drop(pair.slave);
             let mut reader = pair.master.try_clone_reader().unwrap();
             let mut writer = pair.master.take_writer().unwrap();

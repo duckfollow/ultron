@@ -186,7 +186,7 @@ pub fn open_terminal(
         };
     #[cfg(not(unix))]
     let zsh_startup = None;
-    let askpass = if let Some(profile) = profile
+    let mut askpass = if let Some(profile) = profile
         .as_ref()
         .filter(|p| p.remember_password && p.auth_method != crate::ssh::AuthMethod::Key)
     {
@@ -211,6 +211,16 @@ pub fn open_terminal(
     let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave);
     let pid = child.process_id();
+    if let Some(askpass) = askpass.as_mut() {
+        if let Err(error) = pid
+            .ok_or_else(|| "Unable to identify the SSH process".to_owned())
+            .and_then(|pid| askpass.start(pid))
+        {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(error);
+        }
+    }
     let reader = pair.master.try_clone_reader();
     let writer = pair.master.take_writer();
     let (mut reader, writer) = match (reader, writer) {
@@ -281,6 +291,9 @@ pub fn open_terminal(
             }
         }
         let code = child.wait().ok().map(|s| s.exit_code());
+        if let Some(askpass) = &session._askpass {
+            askpass.cancel();
+        }
         session.flow.0.lock().unwrap().closed = true;
         let _ = output.send(Output::Exit { code });
     });
